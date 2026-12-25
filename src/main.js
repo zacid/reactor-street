@@ -36,7 +36,7 @@ addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.client
 
 // ---- what the game says
 function say(what, o = {}) {
-  if (what === 'wave') ui.call(o.boss ? 'Warning' : `Wave ${o.n}`, o.last ? 'The last wave' : o.boss ? 'A guard machine is here' : o.n === 1 ? 'Beat them all' : 'Here they come', o.boss); if (what === 'clear') ui.call('Clear', 'Well fought');
+  if (what === 'wave') ui.call(o.boss || `Wave ${o.n}`, o.last ? 'The last wave' : o.boss ? 'Pink: parry it. Orange: get away.' : o.n === 1 ? 'Beat them all' : o.n === 2 ? 'Click when a foe flashes to parry' : 'Here they come', !!o.boss); if (what === 'rage') ui.call('Overload', `${o.name} breaks its limits`, true); if (what === 'clear') ui.call('Clear', 'Well fought');
   if (what === 'gift') { ui.mode('gift'); ui.picks(o.offer, (g) => { game.choose(g); ui.mode('play'); drop(); clearInputs(); }); }
   if (what === 'dead' || what === 'won') { if (S.score > record) { record = S.score; sound.set('record', record); } ui.facts(S, record); if (what === 'dead') ui.said(); else ui.mode('won'); } if (what === 'dead') ui.mode('dead said');
 }

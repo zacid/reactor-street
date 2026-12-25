@@ -1,10 +1,11 @@
 // What comes, wave by wave, and what one may choose in between.
 export const LAST = 10;
-const PLAN = [{ trooper: 8 }, { trooper: 9, hound: 5 }, { trooper: 12, gunner: 5 }, { hound: 14, gunner: 5, trooper: 7 }, { boss: 1, trooper: 10, hound: 4 }, { brute: 3, trooper: 14, gunner: 5 }, { hound: 18, gunner: 9, trooper: 9 }, { brute: 5, gunner: 9, hound: 14 }, { trooper: 22, hound: 14, gunner: 9, brute: 3 }, { boss: 2, hound: 14, gunner: 7, trooper: 10 }];
+const BOSS = ['reaver', 'warden'];
+const PLAN = [{ trooper: 8 }, { trooper: 9, hound: 5 }, { trooper: 12, gunner: 5 }, { hound: 14, gunner: 5, trooper: 7 }, { warden: 1, trooper: 10, hound: 4 }, { brute: 3, trooper: 14, gunner: 5 }, { hound: 18, gunner: 9, trooper: 9 }, { brute: 5, gunner: 9, hound: 14 }, { trooper: 22, hound: 14, gunner: 9, brute: 3 }, { reaver: 1, hound: 12, gunner: 6, trooper: 12 }];
 export function wave(n) {
-  const p = PLAN[n - 1] || { trooper: 12 + n, hound: 8 + n, gunner: 5 + (n >> 1), brute: Math.min(6, n >> 2), boss: n % 5 ? 0 : 1 + (n > 14) }, list = [];
+  const p = PLAN[n - 1] || { trooper: 12 + n, hound: 8 + n, gunner: 5 + (n >> 1), brute: Math.min(6, n >> 2), warden: n % 5 ? 0 : 1, reaver: n % 5 ? 0 : 1 }, list = [];
   for (const [k, c] of Object.entries(p)) for (let i = 0; i < c; i++) list.push(k); for (let i = list.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [list[i], list[j]] = [list[j], list[i]]; }
-  list.sort((a, b) => (b === 'boss') - (a === 'boss')); return { list, crowd: Math.min(28, 8 + n * 2), pace: Math.max(0.12, 0.42 - n * 0.03), tough: 1 + (n - 1) * 0.15 + Math.max(0, n - LAST) * 0.12, boss: !!p.boss };
+  list.sort((a, b) => BOSS.includes(b) - BOSS.includes(a)); return { list, crowd: Math.min(28, 8 + n * 2), pace: Math.max(0.12, 0.42 - n * 0.03), tough: 1 + (n - 1) * 0.15 + Math.max(0, n - LAST) * 0.12, boss: BOSS.find((b) => p[b]) || '' };
 }
 export const GIFTS = [
   { id: 'edge', name: 'Sharp edge', text: '+20% sword damage', get: (h) => { h.power *= 1.2; } },

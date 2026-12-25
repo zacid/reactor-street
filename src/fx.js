@@ -4,7 +4,8 @@ import { EYE, ID, VENTS, VENT_SIZE } from './look.js';
 import { TAU, V, clamp, rand, smooth } from './math.js';
 
 export const RIGHT = V(EYE.z, 0, -EYE.x).normalize(), UP = V().crossVectors(EYE, RIGHT).normalize(), DEEP = V(EYE.x, 0, EYE.z).normalize(); // the axes of the picture in the world; DEEP: along the floor towards the eye
-const SLOTS = 26, ROWS = 30, ACROSS = 4, CARDS = 420;
+const SLOTS = 40, ROWS = 30, ACROSS = 4, CARDS = 420;
+const UPWARD = V(0, 1);
 const dyn = (n, k) => new THREE.BufferAttribute(new Float32Array(n * k), k).setUsage(THREE.DynamicDrawUsage);
 
 export function createFx(scene, look, bodies) {
@@ -14,24 +15,27 @@ export function createFx(scene, look, bodies) {
   geo.setAttribute('position', pos); geo.setAttribute('aux', aux); geo.setAttribute('seat', seat); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setIndex(idx); const arcs = new THREE.Mesh(geo, look.arc); arcs.frustumCulled = false; scene.add(arcs);
   const slots = Array.from({ length: SLOTS }, () => ({ on: false, c: V(), q: new THREE.Quaternion(), v: V(), t: 0, kind: 'arc', r0: 1, r1: 2, a0: 0, a1: 1, time: 0.1, lag: 0.1, life: 0.3, ramp: 0, seed: 0, follow: null }));
   const take = () => slots.find((s) => !s.on) || slots.reduce((a, b) => (a.t / a.life > b.t / b.life ? a : b)), T = V();
-  const spawn = (kind, o) => { const s = take(); s.on = true; s.t = 0; s.kind = kind; s.follow = null; s.lag = 0.1; s.v.set(0, 0, 0); s.q.identity(); s.seed = rand(0, 50); s.ramp = ID.mako; for (const k in o) if (k === 'c' || k === 'q' || k === 'v') s[k].copy(o[k]); else if (k === 'ramp') s.ramp = ID[o.ramp]; else s[k] = o[k]; return s; };
+  const spawn = (kind, o) => { const s = take(); s.on = true; s.t = 0; s.kind = kind; s.follow = s.turn = null; s.even = false; s.wide = 0; s.lag = 0.1; s.v.set(0, 0, 0); s.q.identity(); s.seed = rand(0, 50); s.ramp = ID.mako; for (const k in o) if (k === 'c' || k === 'q' || k === 'v') s[k].copy(o[k]); else if (k === 'ramp') s.ramp = ID[o.ramp]; else s[k] = o[k]; return s; };
   const fx = {
     // a blade from angle a0 to a1 in the plane q round c, between the radii r0 and r1
-    arc: (o) => spawn('arc', { life: o.time + (o.lag || 0.1) + 0.05, ...o }), ring: (o) => spawn('ring', { life: 0.45, ...o }), warn: (o) => spawn('warn', o), lance: (o) => spawn('lance', { life: 0.24, ...o }), lane: (o) => spawn('lane', o),
+    arc: (o) => spawn('arc', { life: o.time + (o.lag || 0.1) + 0.05, ...o }), ring: (o) => spawn('ring', { life: 0.45, ...o }), warn: (o) => spawn('warn', o), lance: (o) => spawn('lance', { life: 0.24, ...o }), lane: (o) => spawn('lane', o), fan: (o) => spawn('fan', o), glint: (o) => spawn('glint', o),
     clear() { slots.forEach((s) => { s.on = false; }); cards.length = 0; chunks.length = 0; },
   };
   const ease = (u) => smooth(0, 1, clamp(u) ** 0.85);
   function drawArcs(dt) {
     let n = 0;
     for (const s of slots) {
-      if (!s.on) continue; s.t += dt; if (s.t > s.life) { s.on = false; continue; } s.c.addScaledVector(s.v, dt); if (s.follow) { s.c.x = s.follow.x; s.c.z = s.follow.z; } const u = s.t / s.life, base = n * per; let kind = 1;
+      if (!s.on) continue; s.t += dt; if (s.t > s.life) { s.on = false; continue; } s.c.addScaledVector(s.v, dt); if (s.follow) { s.c.x = s.follow.x; s.c.z = s.follow.z; } if (s.turn) s.q.setFromAxisAngle(UPWARD, s.turn.aim); const u = s.t / s.life, base = n * per; let kind = 1;
       for (let j = 0; j < ROWS; j++) {
         const f = j / (ROWS - 1);
         for (let i = 0; i < ACROSS; i++) {
           const e = i / (ACROSS - 1), k = base + j * ACROSS + i; let a = e, b = u, c = f;
           if (s.kind === 'arc') { kind = 0; const head = ease(s.t / s.time), tail = ease((s.t - s.lag) / s.time), g = head + (tail - head) * f, an = s.a0 + (s.a1 - s.a0) * g, r = s.r0 + (s.r1 - s.r0) * e; T.set(Math.sin(an) * r, 0, Math.cos(an) * r); b = f; c = g * Math.abs(s.a1 - s.a0); }
-          else if (s.kind === 'ring') { const w = 1 - (1 - u) ** 3, an = f * TAU, outer = s.r0 + (s.r1 - s.r0) * w, r = outer - (s.wide || 0.9) * (1 - u * 0.6) * (1 - e); T.set(Math.sin(an) * Math.max(r, 0), 0, Math.cos(an) * Math.max(r, 0)); c = f * 5; }
+          else if (s.kind === 'ring') { const w = s.even ? u : 1 - (1 - u) ** 3, an = f * TAU, outer = s.r0 + (s.r1 - s.r0) * w, r = outer - (s.wide || 0.9) * (1 - u * 0.6) * (1 - e); if (s.even) b = 0.15; T.set(Math.sin(an) * Math.max(r, 0), 0, Math.cos(an) * Math.max(r, 0)); c = f * 5; }
           else if (s.kind === 'warn') { kind = 2; const an = f * TAU; T.set(Math.sin(an) * s.r1 * e, 0, Math.cos(an) * s.r1 * e); }
+          else if (s.kind === 'fan') { kind = 2; const an = (f * 2 - 1) * s.a0; T.set(Math.sin(an) * s.r1 * e, 0, Math.cos(an) * s.r1 * e); }
+          // a star with four points that faces the eye and turns a little
+          else if (s.kind === 'glint') { const an = (Math.min(j, 28) / 28) * TAU, r = s.r1 * e * (0.09 + 0.91 * Math.abs(Math.cos(an * 2)) ** 7) * smooth(0, 0.25, u) * smooth(1, 0.35, u), g = an + 0.3 + u * 0.5; a = 1; b = e * 0.5; T.copy(RIGHT).multiplyScalar(Math.cos(g) * r).addScaledVector(UP, Math.sin(g) * r).addScaledVector(EYE, 1.2); }
           else if (s.kind === 'lane') { kind = 2; T.set((f < 0.5 ? -1 : 1) * s.r0 * (Math.abs(f - 0.5) * 2) , 0, e * s.r1); }
           else { const x = e * 2 - 1; T.set(x * s.r0 * (1 - f) * (1 - u * 0.7), 0, s.a0 + (s.r1 - s.a0) * f); a = 1 - Math.abs(x) * 0.8; c = f * 3; }
           T.applyQuaternion(s.q).add(s.c); pos.setXYZ(k, T.x, T.y, T.z); aux.setXYZ(k, a, b, c); seat.setXYZW(k, s.ramp + 0.3, kind, 1, s.seed);

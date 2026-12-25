@@ -1,0 +1,9 @@
+// Computes every sound and the music in Node, prints how loud they are, and writes the whole mix to shots/music.wav.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { LENGTH, RATE, SOUNDS, TRACKS, track } from '../src/synth.js';
+const look = (a) => { let p = 0, s = 0, bad = 0, dc = 0; for (const v of a) { if (!Number.isFinite(v)) bad++; p = Math.max(p, Math.abs(v)); s += v * v; dc += v; } return `peak ${p.toFixed(2)}  loud ${(20 * Math.log10(Math.sqrt(s / a.length) + 1e-9)).toFixed(1)} dB  offset ${(dc / a.length).toFixed(3)}${bad ? `  BROKEN ${bad}` : ''}`; };
+let t = performance.now(); for (const [n, f] of Object.entries(SOUNDS)) { const a = f(); console.log(n.padEnd(8), `${(a.length / RATE).toFixed(2)} s `, look(a)); } console.log(`sounds: ${Math.round(performance.now() - t)} ms\n`);
+const mix = { pad: 0.5, arp: 1, drums: 1, bass: 0.6, lead: 0.9, boss: 0 }, sum = [new Float32Array(LENGTH), new Float32Array(LENGTH)];
+for (const n of TRACKS) { t = performance.now(); const [l, r] = track(n); console.log(n.padEnd(8), look(l), `| seam ${Math.abs(l[0] - l[LENGTH - 1]).toFixed(3)} | ${Math.round(performance.now() - t)} ms`); for (let i = 0; i < LENGTH; i++) { sum[0][i] += l[i] * mix[n]; sum[1][i] += r[i] * mix[n]; } }
+console.log('mix     ', look(sum[0])); let peak = 0; for (const c of sum) for (const v of c) peak = Math.max(peak, Math.abs(v)); const b = Buffer.alloc(44 + LENGTH * 4); b.write('RIFF', 0); b.writeUInt32LE(36 + LENGTH * 4, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22); b.writeUInt32LE(RATE, 24); b.writeUInt32LE(RATE * 4, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(LENGTH * 4, 40);
+for (let i = 0; i < LENGTH; i++) for (let c = 0; c < 2; c++) b.writeInt16LE(Math.round((sum[c][i] / peak) * 30000), 44 + i * 4 + c * 2); mkdirSync('shots', { recursive: true }); writeFileSync('shots/music.wav', b);

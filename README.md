@@ -2,6 +2,8 @@
 
 A fast sword fight in pixel art. Three.js (WebGPU), no picture or sound files: everything is made in code.
 
+Play: https://zacid.github.io/reactor-street/ (needs a browser with WebGPU). Every push to `main` deploys it again.
+
     npm ci --ignore-scripts
     npm run dev        # http://localhost:5240
     npm run build      # finished game in dist/
